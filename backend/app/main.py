@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import EmailStr
 from sqlalchemy import select
@@ -30,6 +30,7 @@ from app.schemas import (
     UserOut,
 )
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
+from app.storage import delete_pdf, download_pdf, upload_pdf
 
 Base.metadata.create_all(bind=engine)
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
@@ -294,24 +295,25 @@ async def submit_pdf(
     if not extracted:
         raise HTTPException(status_code=422, detail="No selectable text was found in this PDF")
 
-    upload_root = Path(settings.upload_dir).resolve()
-    target_dir = upload_root / assignment_id
-    target_dir.mkdir(parents=True, exist_ok=True)
     submission = db.scalar(select(Submission).where(Submission.assignment_id == assignment_id, Submission.student_id == user.id))
+    new_key = upload_pdf(assignment_id, user.id, data)
+    old_key = submission.storage_path if submission is not None else ""
     if submission is None:
-        submission = Submission(assignment_id=assignment_id, student_id=user.id, file_name=safe_name, storage_path="", extracted_text=extracted)
+        submission = Submission(assignment_id=assignment_id, student_id=user.id, file_name=safe_name, storage_path=new_key, extracted_text=extracted)
         db.add(submission)
     else:
-        old_path = Path(submission.storage_path) if submission.storage_path else None
-        if old_path and old_path.exists() and old_path.parent == target_dir:
-            old_path.unlink()
-    stored_path = target_dir / f"{user.id}.pdf"
-    stored_path.write_bytes(data)
-    submission.file_name = safe_name
-    submission.storage_path = str(stored_path)
-    submission.extracted_text = extracted
-    submission.submitted_at = now
-    db.commit()
+        submission.file_name = safe_name
+        submission.storage_path = new_key
+        submission.extracted_text = extracted
+        submission.submitted_at = now
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_pdf(new_key)
+        raise
+    if old_key:
+        delete_pdf(old_key)
     db.refresh(submission)
     return submission
 
@@ -333,7 +335,7 @@ def get_my_submission(assignment_id: str, user: CurrentUser, db: Db) -> Submissi
 
 
 @app.get("/api/v1/submissions/{submission_id}/file", tags=["submissions"])
-def download_submission(submission_id: str, user: CurrentUser, db: Db) -> FileResponse:
+def download_submission(submission_id: str, user: CurrentUser, db: Db) -> Response:
     submission = db.get(Submission, submission_id)
     if submission is None:
         raise HTTPException(status_code=404, detail="Submission not found")
@@ -342,11 +344,18 @@ def download_submission(submission_id: str, user: CurrentUser, db: Db) -> FileRe
         raise HTTPException(status_code=404, detail="Assignment not found")
     if user.id != submission.student_id and not is_teacher_owner(db, assignment, user):
         raise HTTPException(status_code=403, detail="You cannot access this submission")
-    path = Path(submission.storage_path).resolve()
-    upload_root = Path(settings.upload_dir).resolve()
-    if upload_root not in path.parents or not path.is_file():
+    try:
+        content = download_pdf(submission.storage_path)
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Stored PDF is unavailable")
-    return FileResponse(path, media_type="application/pdf", filename=submission.file_name)
+    from urllib.parse import quote
+
+    filename = Path(submission.file_name).name
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
+    )
 
 
 @app.post("/api/v1/assignments/{assignment_id}/checks", response_model=CheckOut, status_code=202, tags=["originality checks"])

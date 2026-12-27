@@ -1,12 +1,15 @@
-"use client";
+﻿"use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { api } from "@/lib/api";
 import { Check, GraduationCap, Sparkles, User, X } from "lucide-react";
 
 const StudentProfileContext = createContext<(() => void) | null>(null);
 
 export function StudentProfileProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [name, setName] = useState("Student");
+  useEffect(() => { let alive = true; api.me().then((user) => { if (alive) setName(user.full_name); }).catch(() => undefined); return () => { alive = false; }; }, []);
 
   return (
     <StudentProfileContext.Provider value={() => setIsOpen(true)}>
@@ -32,7 +35,7 @@ export function StudentProfileProvider({ children }: { children: ReactNode }) {
               </span>
               <div className="relative min-w-0 flex-1">
                 <p className="inline-flex rounded-full bg-indigo-100 px-3 py-1 text-sm font-bold text-indigo-700">Student account</p>
-                <h2 id="student-profile-title" className="mt-1 text-2xl font-extrabold tracking-tight text-[#11184f] sm:text-[28px]">Ali Khan</h2>
+                <h2 id="student-profile-title" className="mt-1 text-2xl font-extrabold tracking-tight text-[#11184f] sm:text-[28px]">{name}</h2>
                 <p className="mt-1 flex items-center gap-2 text-sm font-medium text-indigo-900">
                   <GraduationCap className="size-4 text-indigo-700" /> Student
                 </p>
@@ -55,7 +58,7 @@ export function StudentProfileProvider({ children }: { children: ReactNode }) {
                     <User className="size-5 text-indigo-600" /> Profile
                   </p>
                   <p className="mt-3 text-sm leading-relaxed text-indigo-950 sm:text-base">
-                    You’re signed in as Ali Khan, a CopyCheck student.
+                    Youâ€™re signed in as {name}, a CopyCheck student.
                   </p>
                 </div>
                 <div className="relative grid min-h-32 place-items-center overflow-hidden rounded-2xl bg-indigo-100/45">
@@ -118,3 +121,4 @@ export function StudentProfileTrigger({
     </button>
   );
 }
+

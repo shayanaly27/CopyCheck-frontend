@@ -1,36 +1,13 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# CopyCheck frontend
 
-## Getting Started
+The frontend uses the FastAPI service in `backend/` for authentication, courses, assignments, PDF submissions, and originality results.
 
-First, run the development server:
+## Local setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Start the API and MPI runtime from the repository root with `docker compose -f backend/compose.yaml up --build`.
+2. Copy `.env.example` to `.env.local` (the default points to the local API).
+3. Run `npm install` once, then `npm run dev`.
+4. Create a teacher through the backend CLI: `docker compose -f backend/compose.yaml exec api python -m app.cli create-teacher --email teacher@example.edu --name "Teacher Name"`.
+5. Sign in with that teacher account. Teachers can create classes and student accounts from the app.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The frontend API origin is `NEXT_PUBLIC_API_URL`. For Vercel, set it to the deployed API URL ending in `/api/v1`. On the API service, set `CORS_ORIGINS` to the exact Vercel origin. Keep the database URL and JWT secret private in Render environment settings.

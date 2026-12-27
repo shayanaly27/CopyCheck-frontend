@@ -1,6 +1,8 @@
-"use client";
+﻿"use client";
 
-import Link from "next/link";
+import Link from "next/link"
+import { useEffect, useState } from "react";
+import { api, clearSession } from "@/lib/api";
 import { usePathname } from "next/navigation";
 import { ChartColumn, ChevronRight, FileText, GraduationCap, LayoutGrid, LogOut, SquareCheckBig, User, type LucideIcon } from "lucide-react";
 
@@ -9,6 +11,7 @@ type SidebarNavItem = {
   href: string;
   Icon: LucideIcon;
   activePrefix?: string;
+  activePrefixes?: string[];
 };
 
 type SidebarProps = {
@@ -27,17 +30,21 @@ const teacherNav: SidebarNavItem[] = [
 
 export default function Sidebar({
   navItems = teacherNav,
-  profileName = "Ms. Sara Ahmed",
-  profileRole = "Faculty Instructor",
+  profileName,
+  profileRole,
   onProfileClick,
 }: SidebarProps) {
   const path = usePathname();
+  const [currentName, setCurrentName] = useState("");
+  useEffect(() => { if (profileName) return; let alive = true; api.me().then((user) => { if (alive) setCurrentName(user.full_name); }).catch(() => undefined); return () => { alive = false; }; }, [profileName]);
+  const displayName = profileName ?? (currentName || "Account");
+  const displayRole = profileRole ?? (navItems === teacherNav ? "Faculty Instructor" : "Student");
   const profileDetails = (
     <>
       <span className="grid size-[calc(var(--u)*48)] shrink-0 place-items-center rounded-full bg-white/25 text-white"><User className="size-[60%] fill-white" /></span>
       <div className="whitespace-nowrap">
-        <b className="block text-[length:max(12px,calc(var(--u)*15))] text-white">{profileName}</b>
-        <small className="block text-[length:max(10px,calc(var(--u)*13))]">{profileRole}</small>
+        <b className="block text-[length:max(12px,calc(var(--u)*15))] text-white">{displayName}</b>
+        <small className="block text-[length:max(10px,calc(var(--u)*13))]">{displayRole}</small>
       </div>
       <ChevronRight className="ml-auto size-[calc(var(--u)*18)]" />
     </>
@@ -59,10 +66,10 @@ export default function Sidebar({
       </div>
 
       <nav className="relative mt-4 flex gap-1 overflow-x-auto lg:mt-[calc(var(--u)*42)] lg:flex-col lg:gap-[calc(var(--u)*8)]">
-        {navItems.map(({ label, href, Icon, activePrefix }) => {
+        {navItems.map(({ label, href, Icon, activePrefix, activePrefixes }) => {
           const active = path === href ||
             (href !== "/teacher" && href !== "/student" && path.startsWith(`${href}/`)) ||
-            Boolean(activePrefix && path.startsWith(activePrefix));
+            Boolean(activePrefix && path.startsWith(activePrefix)) || Boolean(activePrefixes?.some((prefix) => path.startsWith(prefix)));
 
           return (
             <Link key={href} href={href}
@@ -84,10 +91,16 @@ export default function Sidebar({
             {profileDetails}
           </div>
         )}
-        <Link href="/" className="mt-[calc(var(--u)*10)] flex h-[calc(var(--u)*56)] items-center gap-[calc(var(--u)*22)] px-[calc(var(--u)*24)] text-[length:max(12px,calc(var(--u)*16))]">
+        <Link href="/" onClick={clearSession} className="mt-[calc(var(--u)*10)] flex h-[calc(var(--u)*56)] items-center gap-[calc(var(--u)*22)] px-[calc(var(--u)*24)] text-[length:max(12px,calc(var(--u)*16))]">
           <LogOut className="size-[calc(var(--u)*25)]" /> Log out
         </Link>
       </div>
     </aside>
   );
 }
+
+
+
+
+
+

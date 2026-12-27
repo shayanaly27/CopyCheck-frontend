@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import "@fontsource-variable/inter";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { api, saveSession } from "@/lib/api";
 import {
   ArrowRight, CircleAlert, Eye, EyeOff, GraduationCap,
   Lock, LockKeyhole, LogIn, Mail, ShieldCheck, Zap,
@@ -48,14 +49,15 @@ export default function LoginPage() {
     if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Please enter a valid email address.");
 
     setLoading(true);
-    // Fake login. Replace with a call to your FastAPI /auth/login later.
-    await new Promise((r) => setTimeout(r, 700));
-    setLoading(false);
-
-    const user = email.toLowerCase();
-    if (password === "demo1234" && user === "teacher@copycheck.test") return router.push("/teacher");
-    if (password === "demo1234" && user === "student@copycheck.test") return setSuccess("Login successful. The student page is not built yet.");
-    setError("Incorrect password. Please check your password and try again.");
+    try {
+      const result = await api.login(email.trim(), password);
+      saveSession(result.access_token);
+      router.replace(result.user.role === "teacher" ? "/teacher" : "/student");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to log in right now.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -199,3 +201,5 @@ export default function LoginPage() {
     </main>
   );
 }
+
+

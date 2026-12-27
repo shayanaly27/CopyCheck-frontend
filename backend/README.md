@@ -1,6 +1,6 @@
 # CopyCheck backend
 
-FastAPI API for the CopyCheck frontend. It stores users, classes, assignments, PDF submissions, check runs, and comparison scores in PostgreSQL (or SQLite for a simple local run). An MPI job uses `mpi4py` to compare each submission pair in parallel.
+FastAPI API for the CopyCheck frontend. It stores users, classes, assignments, check runs, and comparison scores in PostgreSQL (or SQLite for a simple local run). PDF files can use local storage during development or a private Supabase Storage bucket in deployment. An MPI job uses `mpi4py` to compare each submission pair in parallel.
 
 ## Current API surface
 
@@ -46,20 +46,27 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload --port 10000
 ```
 
-The default direct-run database is SQLite. Set `DATABASE_URL` to a PostgreSQL URL when needed. `UPLOAD_DIR` must be writable and persistent.
+The default direct-run database is SQLite and file storage is local. Set `DATABASE_URL` to PostgreSQL and `STORAGE_BACKEND=supabase` when using Supabase. For local mode, `UPLOAD_DIR` must be writable.
 
 ## Render deployment
 
-Create a Render PostgreSQL database and a Docker Web Service with this repository and `backend/Dockerfile`. Set the service root directory to `backend`, use `/api/v1/health` as the health check, and add these environment variables in the Render dashboard:
+Create a Supabase project, then create a **private** Storage bucket named `copycheck-submissions` (or set `SUPABASE_STORAGE_BUCKET` to the bucket name you chose). Set its file size limit to at least the API's `MAX_UPLOAD_MB` value. Copy the project's API URL and server-side service role key from Supabase settings. Keep the service role key only in Render environment variables; never put it in the frontend or commit it.
 
-- `DATABASE_URL`: the Render PostgreSQL **Internal Database URL** (keep it private)
+Use the Supabase Postgres connection string as `DATABASE_URL`. Prefer the **Session pooler** connection string for a long-running SQLAlchemy API. Include `sslmode=require` if it is not already present. Do not use the Supabase anon/publishable key for the backend database or storage operations.
+
+Create a Docker Web Service on Render using this repository and `backend/Dockerfile`. Set the service root directory to `backend`, use `/api/v1/health` as the health check, and add these environment variables in the Render dashboard:
+
+- `DATABASE_URL`: the Supabase Postgres connection string (keep it private)
 - `JWT_SECRET`: a long, random value created for production
 - `CORS_ORIGINS`: the exact deployed frontend origin, for example `https://your-copycheck.vercel.app`
-- `UPLOAD_DIR`: `/var/data/uploads`
+- `STORAGE_BACKEND`: `supabase`
+- `SUPABASE_URL`: the Supabase project URL
+- `SUPABASE_SERVICE_ROLE_KEY`: the Supabase service role key
+- `SUPABASE_STORAGE_BUCKET`: `copycheck-submissions`
 - `MAX_UPLOAD_MB`: `10`
 - `MAX_MPI_PROCESSES`: `8`
 
-Attach a persistent disk mounted at `/var/data` to the web service so uploaded PDFs survive service restarts. A disk-backed service is limited to one instance by Render. That is acceptable for this coursework version and keeps each PDF visible to the API process and its local MPI ranks. Do not commit `.env` or database credentials.
+The Render service does not need a persistent disk for submissions when Supabase Storage is configured. Render's free web service can sleep when idle, so the first request after inactivity may take about a minute. Supabase's free plan has limited database and file-storage quotas; keep the class demo PDFs small and monitor usage. Do not commit `.env` or database credentials.
 
 Create the first teacher account by opening a Render Shell for the service and running:
 

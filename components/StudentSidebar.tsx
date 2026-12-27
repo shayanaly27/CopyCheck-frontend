@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { ChartColumn, GraduationCap } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
@@ -11,5 +11,5 @@ const studentNav = [
 
 export default function StudentSidebar() {
   const openProfile = useOpenStudentProfile();
-  return <Sidebar navItems={studentNav} profileName="Ali Khan" profileRole="Student" onProfileClick={openProfile} />;
+  return <Sidebar navItems={studentNav} profileRole="Student" onProfileClick={openProfile} />;
 }
